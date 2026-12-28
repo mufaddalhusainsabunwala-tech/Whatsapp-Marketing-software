@@ -1,0 +1,364 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Shared Primitives ----------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isStringRange(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isNonNegInt(val, maxVal) {
+      return val is int && val >= 0 && val <= maxVal;
+    }
+
+    function isValidMetaName(val) {
+      return isStringRange(val, 1, 100) && val.matches('^[a-z0-9_]+$');
+    }
+
+    function isValidPhone(val) {
+      return isStringRange(val, 7, 24) && val.matches('^\\+[1-9][0-9]{6,15}$');
+    }
+
+    function isSafeMediaUrl(val) {
+      return val is string && val.size() <= 1000 && (
+        val == '' ||
+        val.matches('^https://.*') ||
+        val.matches('^http://localhost.*') ||
+        val.matches('^/src/assets/.*') ||
+        val.matches('^/uploads/.*')
+      );
+    }
+
+    // ---------- Validation Blueprints ----------
+    function isValidUserProfile(data) {
+      return data.uid is string
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isStringRange(data.displayName, 1, 120)
+        && isStringRange(data.email, 3, 180)
+        && isStringRange(data.companyName, 0, 120)
+        && isStringRange(data.businessPhone, 0, 40)
+        && isStringRange(data.photoUrl, 0, 500)
+        && isStringRange(data.timezone, 0, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWhatsappSettings(data) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isStringRange(data.wabaId, 0, 64)
+        && isStringRange(data.phoneNumberId, 0, 64)
+        && isStringRange(data.verifiedName, 0, 120)
+        && isStringRange(data.displayPhoneNumber, 0, 40)
+        && isStringRange(data.qualityRating, 0, 32)
+        && data.tokenConfigured is bool
+        && isStringRange(data.tokenLastFour, 0, 8)
+        && data.connectionStatus in ['connected', 'disconnected', 'error', 'demo']
+        && data.webhookConfigured is bool
+        && isStringRange(data.lastTestedAt, 0, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTemplate(data) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isStringRange(data.name, 1, 100)
+        && isValidMetaName(data.metaName)
+        && data.category in ['MARKETING', 'UTILITY', 'AUTHENTICATION']
+        && isStringRange(data.language, 2, 16)
+        && isStringRange(data.description, 0, 400)
+        && data.headerType in ['NONE', 'TEXT', 'IMAGE', 'VIDEO', 'DOCUMENT']
+        && isStringRange(data.headerText, 0, 60)
+        && isSafeMediaUrl(data.headerMediaUrl)
+        && isStringRange(data.headerMediaName, 0, 160)
+        && isStringRange(data.bodyText, 1, 1024)
+        && isStringRange(data.footerText, 0, 60)
+        && data.buttons is list
+        && data.buttons.size() <= 10
+        && (data.buttons.size() == 0 || data.buttons[0] is map)
+        && data.variableSamples is list
+        && data.variableSamples.size() <= 10
+        && (data.variableSamples.size() == 0 || data.variableSamples[0] is string)
+        && data.status in ['draft', 'pending', 'approved', 'rejected']
+        && isStringRange(data.metaTemplateId, 0, 80)
+        && isStringRange(data.rejectionReason, 0, 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidContact(data) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isStringRange(data.name, 1, 120)
+        && isValidPhone(data.phone)
+        && isStringRange(data.email, 0, 160)
+        && data.tags is list
+        && data.tags.size() <= 10
+        && (data.tags.size() == 0 || data.tags[0] is string)
+        && data.optInStatus in ['opted_in', 'opted_out', 'pending']
+        && isStringRange(data.optInSource, 0, 100)
+        && isStringRange(data.notes, 0, 400)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCampaign(data) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isStringRange(data.name, 1, 120)
+        && isValidId(data.templateId)
+        && isStringRange(data.templateName, 1, 100)
+        && isStringRange(data.templateCategory, 1, 32)
+        && isStringRange(data.templateLanguage, 2, 16)
+        && data.mode in ['live', 'demo']
+        && data.status in ['draft', 'queued', 'sending', 'completed', 'failed', 'demo_completed']
+        && isNonNegInt(data.totalRecipients, 100000)
+        && isNonNegInt(data.validCount, 100000)
+        && isNonNegInt(data.invalidCount, 100000)
+        && isNonNegInt(data.sentCount, 100000)
+        && isNonNegInt(data.deliveredCount, 100000)
+        && isNonNegInt(data.readCount, 100000)
+        && isNonNegInt(data.failedCount, 100000)
+        && isStringRange(data.jobId, 0, 128)
+        && isStringRange(data.scheduledAt, 0, 64)
+        && isStringRange(data.startedAt, 0, 64)
+        && isStringRange(data.completedAt, 0, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCampaignRecipient(data, campaignId) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.campaignId == campaignId
+        && isStringRange(data.contactName, 0, 120)
+        && isStringRange(data.phone, 1, 24)
+        && data.variables is list
+        && data.variables.size() <= 10
+        && (data.variables.size() == 0 || data.variables[0] is string)
+        && data.status in ['queued', 'sent', 'delivered', 'read', 'failed', 'skipped_opt_out', 'invalid', 'demo_simulated']
+        && isStringRange(data.wamid, 0, 160)
+        && isStringRange(data.errorCode, 0, 40)
+        && isStringRange(data.errorMessage, 0, 300)
+        && isNonNegInt(data.attempts, 10)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMessageLog(data) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isStringRange(data.campaignId, 0, 128)
+        && isStringRange(data.campaignName, 0, 120)
+        && isStringRange(data.phone, 1, 24)
+        && isStringRange(data.templateName, 0, 100)
+        && data.event in ['queued', 'sent', 'delivered', 'read', 'failed', 'webhook_received', 'retry', 'demo_simulated']
+        && isStringRange(data.detail, 0, 320)
+        && isStringRange(data.wamid, 0, 160)
+        && data.createdAt is timestamp;
+    }
+
+    function ownsCampaign(campaignId) {
+      return exists(/databases/$(database)/documents/campaigns/$(campaignId))
+        && get(/databases/$(database)/documents/campaigns/$(campaignId)).data.ownerId == request.auth.uid;
+    }
+
+    // ---------- 1. Users (PII Isolated to Owner) ----------
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().keys().hasAll(['uid', 'displayName', 'email', 'companyName', 'businessPhone', 'photoUrl', 'timezone', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'displayName', 'email', 'companyName', 'businessPhone', 'photoUrl', 'timezone', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'companyName', 'businessPhone', 'photoUrl', 'timezone', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // ---------- 2. WhatsApp Settings (Non-secret Metadata Only) ----------
+    match /whatsappSettings/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidWhatsappSettings(incoming())
+        && incoming().keys().hasAll(['ownerId', 'wabaId', 'phoneNumberId', 'verifiedName', 'displayPhoneNumber', 'qualityRating', 'tokenConfigured', 'tokenLastFour', 'connectionStatus', 'webhookConfigured', 'lastTestedAt', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'wabaId', 'phoneNumberId', 'verifiedName', 'displayPhoneNumber', 'qualityRating', 'tokenConfigured', 'tokenLastFour', 'connectionStatus', 'webhookConfigured', 'lastTestedAt', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidWhatsappSettings(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['wabaId', 'phoneNumberId', 'verifiedName', 'displayPhoneNumber', 'qualityRating', 'tokenConfigured', 'tokenLastFour', 'connectionStatus', 'webhookConfigured', 'lastTestedAt', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+    }
+
+    // ---------- 3. Templates ----------
+    match /templates/{templateId} {
+      allow get: if isSignedIn() && isValidId(templateId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(templateId)
+        && isValidTemplate(incoming())
+        && incoming().keys().hasAll(['ownerId', 'name', 'metaName', 'category', 'language', 'description', 'headerType', 'headerText', 'headerMediaUrl', 'headerMediaName', 'bodyText', 'footerText', 'buttons', 'variableSamples', 'status', 'metaTemplateId', 'rejectionReason', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'name', 'metaName', 'category', 'language', 'description', 'headerType', 'headerText', 'headerMediaUrl', 'headerMediaName', 'bodyText', 'footerText', 'buttons', 'variableSamples', 'status', 'metaTemplateId', 'rejectionReason', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(templateId)
+        && isValidTemplate(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'metaName', 'category', 'language', 'description', 'headerType', 'headerText', 'headerMediaUrl', 'headerMediaName', 'bodyText', 'footerText', 'buttons', 'variableSamples', 'status', 'metaTemplateId', 'rejectionReason', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(templateId) && existing().ownerId == request.auth.uid;
+    }
+
+    // ---------- 4. Contacts (PII strictly owner-only) ----------
+    match /contacts/{contactId} {
+      allow get: if isSignedIn() && isValidId(contactId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(contactId)
+        && isValidContact(incoming())
+        && incoming().keys().hasAll(['ownerId', 'name', 'phone', 'email', 'tags', 'optInStatus', 'optInSource', 'notes', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'name', 'phone', 'email', 'tags', 'optInStatus', 'optInSource', 'notes', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(contactId)
+        && isValidContact(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'email', 'tags', 'optInStatus', 'optInSource', 'notes', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(contactId) && existing().ownerId == request.auth.uid;
+    }
+
+    // ---------- 5. Campaigns ----------
+    match /campaigns/{campaignId} {
+      allow get: if isSignedIn() && isValidId(campaignId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(campaignId)
+        && isValidCampaign(incoming())
+        && incoming().keys().hasAll(['ownerId', 'name', 'templateId', 'templateName', 'templateCategory', 'templateLanguage', 'mode', 'status', 'totalRecipients', 'validCount', 'invalidCount', 'sentCount', 'deliveredCount', 'readCount', 'failedCount', 'jobId', 'scheduledAt', 'startedAt', 'completedAt', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'name', 'templateId', 'templateName', 'templateCategory', 'templateLanguage', 'mode', 'status', 'totalRecipients', 'validCount', 'invalidCount', 'sentCount', 'deliveredCount', 'readCount', 'failedCount', 'jobId', 'scheduledAt', 'startedAt', 'completedAt', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(campaignId)
+        && isValidCampaign(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().templateId == existing().templateId
+        && incoming().updatedAt == request.time
+        && (
+          (
+            !(existing().status in ['completed', 'demo_completed'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'sentCount', 'deliveredCount', 'readCount', 'failedCount', 'jobId', 'startedAt', 'completedAt', 'updatedAt'])
+          ) || (
+            existing().status in ['completed', 'demo_completed']
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly(['deliveredCount', 'readCount', 'failedCount', 'updatedAt'])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(campaignId) && existing().ownerId == request.auth.uid;
+
+      // ---------- 5a. Campaign Recipients (Master Gate) ----------
+      match /recipients/{recipientId} {
+        allow get: if isSignedIn() && isValidId(campaignId) && isValidId(recipientId) && ownsCampaign(campaignId) && existing().ownerId == request.auth.uid;
+        allow list: if isSignedIn() && ownsCampaign(campaignId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(campaignId)
+          && isValidId(recipientId)
+          && isValidCampaignRecipient(incoming(), campaignId)
+          && ownsCampaign(campaignId)
+          && incoming().keys().hasAll(['ownerId', 'campaignId', 'contactName', 'phone', 'variables', 'status', 'wamid', 'errorCode', 'errorMessage', 'attempts', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'campaignId', 'contactName', 'phone', 'variables', 'status', 'wamid', 'errorCode', 'errorMessage', 'attempts', 'updatedAt'])
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(campaignId)
+          && isValidId(recipientId)
+          && isValidCampaignRecipient(incoming(), campaignId)
+          && ownsCampaign(campaignId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().campaignId == existing().campaignId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'wamid', 'errorCode', 'errorMessage', 'attempts', 'updatedAt']);
+        allow delete: if isVerifiedUser() && isValidId(campaignId) && isValidId(recipientId) && ownsCampaign(campaignId) && existing().ownerId == request.auth.uid;
+      }
+    }
+
+    // ---------- 6. Message Logs (Append-only Audit) ----------
+    match /messageLogs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidMessageLog(incoming())
+        && incoming().keys().hasAll(['ownerId', 'campaignId', 'campaignName', 'phone', 'templateName', 'event', 'detail', 'wamid', 'createdAt'])
+        && incoming().keys().hasOnly(['ownerId', 'campaignId', 'campaignName', 'phone', 'templateName', 'event', 'detail', 'wamid', 'createdAt'])
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(logId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

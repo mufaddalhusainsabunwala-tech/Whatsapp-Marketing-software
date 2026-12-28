@@ -1,0 +1,6 @@
+{
+  "name": "WhatsApp Marketing Studio",
+  "description": "Create approved WhatsApp message templates, manage opted-in contacts, run campaigns through the official WhatsApp Business Cloud API, and track real-time delivery reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

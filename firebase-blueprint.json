@@ -1,0 +1,182 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated workspace owner profile and account preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "companyName": { "type": "string", "maxLength": 120 },
+        "businessPhone": { "type": "string", "maxLength": 40 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "timezone": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "companyName", "businessPhone", "photoUrl", "timezone", "createdAt", "updatedAt"]
+    },
+    "WhatsappSettings": {
+      "title": "WhatsappSettings",
+      "description": "Non-secret Meta WhatsApp Business Cloud API metadata scoped per user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "wabaId": { "type": "string", "maxLength": 64 },
+        "phoneNumberId": { "type": "string", "maxLength": 64 },
+        "verifiedName": { "type": "string", "maxLength": 120 },
+        "displayPhoneNumber": { "type": "string", "maxLength": 40 },
+        "qualityRating": { "type": "string", "maxLength": 32 },
+        "tokenConfigured": { "type": "boolean" },
+        "tokenLastFour": { "type": "string", "maxLength": 8 },
+        "connectionStatus": { "type": "string", "enum": ["connected", "disconnected", "error", "demo"] },
+        "webhookConfigured": { "type": "boolean" },
+        "lastTestedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "wabaId", "phoneNumberId", "verifiedName", "displayPhoneNumber", "qualityRating", "tokenConfigured", "tokenLastFour", "connectionStatus", "webhookConfigured", "lastTestedAt", "createdAt", "updatedAt"]
+    },
+    "WhatsappTemplate": {
+      "title": "WhatsappTemplate",
+      "description": "WhatsApp message template created in the template builder.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "metaName": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[a-z0-9_]+$" },
+        "category": { "type": "string", "enum": ["MARKETING", "UTILITY", "AUTHENTICATION"] },
+        "language": { "type": "string", "minLength": 2, "maxLength": 16 },
+        "description": { "type": "string", "maxLength": 400 },
+        "headerType": { "type": "string", "enum": ["NONE", "TEXT", "IMAGE", "VIDEO", "DOCUMENT"] },
+        "headerText": { "type": "string", "maxLength": 60 },
+        "headerMediaUrl": { "type": "string", "maxLength": 1000 },
+        "headerMediaName": { "type": "string", "maxLength": 160 },
+        "bodyText": { "type": "string", "minLength": 1, "maxLength": 1024 },
+        "footerText": { "type": "string", "maxLength": 60 },
+        "buttons": { "type": "array", "description": "Up to 10 interactive buttons" },
+        "variableSamples": { "type": "array", "description": "Up to 10 sample values for placeholders" },
+        "status": { "type": "string", "enum": ["draft", "pending", "approved", "rejected"] },
+        "metaTemplateId": { "type": "string", "maxLength": 80 },
+        "rejectionReason": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "metaName", "category", "language", "description", "headerType", "headerText", "headerMediaUrl", "headerMediaName", "bodyText", "footerText", "buttons", "variableSamples", "status", "metaTemplateId", "rejectionReason", "createdAt", "updatedAt"]
+    },
+    "Contact": {
+      "title": "Contact",
+      "description": "Opt-in tracked WhatsApp recipient contact.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 24, "pattern": "^\\+[1-9][0-9]{6,15}$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "tags": { "type": "array", "description": "Up to 10 contact tags" },
+        "optInStatus": { "type": "string", "enum": ["opted_in", "opted_out", "pending"] },
+        "optInSource": { "type": "string", "maxLength": 100 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "phone", "email", "tags", "optInStatus", "optInSource", "notes", "createdAt", "updatedAt"]
+    },
+    "Campaign": {
+      "title": "Campaign",
+      "description": "Broadcast campaign record with summary delivery metrics.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "templateId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "templateName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "templateCategory": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "templateLanguage": { "type": "string", "minLength": 2, "maxLength": 16 },
+        "mode": { "type": "string", "enum": ["live", "demo"] },
+        "status": { "type": "string", "enum": ["draft", "queued", "sending", "completed", "failed", "demo_completed"] },
+        "totalRecipients": { "type": "integer" },
+        "validCount": { "type": "integer" },
+        "invalidCount": { "type": "integer" },
+        "sentCount": { "type": "integer" },
+        "deliveredCount": { "type": "integer" },
+        "readCount": { "type": "integer" },
+        "failedCount": { "type": "integer" },
+        "jobId": { "type": "string", "maxLength": 128 },
+        "scheduledAt": { "type": "string", "maxLength": 64 },
+        "startedAt": { "type": "string", "maxLength": 64 },
+        "completedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "templateId", "templateName", "templateCategory", "templateLanguage", "mode", "status", "totalRecipients", "validCount", "invalidCount", "sentCount", "deliveredCount", "readCount", "failedCount", "jobId", "scheduledAt", "startedAt", "completedAt", "createdAt", "updatedAt"]
+    },
+    "CampaignRecipient": {
+      "title": "CampaignRecipient",
+      "description": "Recipient-level delivery status under a campaign.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "campaignId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "contactName": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 24 },
+        "variables": { "type": "array", "description": "Up to 10 resolved template variables" },
+        "status": { "type": "string", "enum": ["queued", "sent", "delivered", "read", "failed", "skipped_opt_out", "invalid", "demo_simulated"] },
+        "wamid": { "type": "string", "maxLength": 160 },
+        "errorCode": { "type": "string", "maxLength": 40 },
+        "errorMessage": { "type": "string", "maxLength": 300 },
+        "attempts": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "campaignId", "contactName", "phone", "variables", "status", "wamid", "errorCode", "errorMessage", "attempts", "updatedAt"]
+    },
+    "MessageLog": {
+      "title": "MessageLog",
+      "description": "Audit log of campaign dispatch and webhook events.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "campaignId": { "type": "string", "maxLength": 128 },
+        "campaignName": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "templateName": { "type": "string", "maxLength": 100 },
+        "event": { "type": "string", "enum": ["queued", "sent", "delivered", "read", "failed", "webhook_received", "retry", "demo_simulated"] },
+        "detail": { "type": "string", "maxLength": 320 },
+        "wamid": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "campaignId", "campaignName", "phone", "templateName", "event", "detail", "wamid", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Private profile document per authenticated user."
+    },
+    "/whatsappSettings/{userId}": {
+      "schema": { "$ref": "WhatsappSettings" },
+      "description": "Non-secret Meta WhatsApp Cloud API metadata per user."
+    },
+    "/templates/{templateId}": {
+      "schema": { "$ref": "WhatsappTemplate" },
+      "description": "WhatsApp message templates owned by the user."
+    },
+    "/contacts/{contactId}": {
+      "schema": { "$ref": "Contact" },
+      "description": "Opt-in tracked contacts owned by the user."
+    },
+    "/campaigns/{campaignId}": {
+      "schema": { "$ref": "Campaign" },
+      "description": "Broadcast campaigns owned by the user."
+    },
+    "/campaigns/{campaignId}/recipients/{recipientId}": {
+      "schema": { "$ref": "CampaignRecipient" },
+      "description": "Per-recipient delivery state for a campaign."
+    },
+    "/messageLogs/{logId}": {
+      "schema": { "$ref": "MessageLog" },
+      "description": "Immutable event logs for campaign dispatches and webhooks."
+    }
+  }
+}
